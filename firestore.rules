@@ -1,0 +1,55 @@
+rules_version = '2';
+
+// Regras de segurança do Cloud Firestore do Monitor de Atividade.
+// Este arquivo é a cópia do que está publicado no console do Firebase
+// (Firestore Database > Regras). Ao mudar aqui, publique lá também.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logado() {
+      return request.auth != null;
+    }
+
+    // O documento que está sendo gravado pertence a quem está logado?
+    function ehDoUsuario() {
+      return request.resource.data.uid == request.auth.uid;
+    }
+
+    // Qualquer pessoa logada vê os nomes (para o ranking), mas cada um
+    // só grava o próprio documento.
+    match /Usuario/{uid} {
+      allow read: if logado();
+      allow write: if logado() && request.auth.uid == uid;
+    }
+
+    // Grupos podem ser criados por qualquer pessoa logada, mas não alterados
+    // nem apagados depois.
+    match /Grupo/{codigo} {
+      allow read: if logado();
+      allow create: if logado();
+      allow update, delete: if false;
+    }
+
+    // Cada um só coloca a si mesmo em um grupo.
+    match /Participacao/{id} {
+      allow read: if logado();
+      allow create, update: if logado() && ehDoUsuario();
+      allow delete: if false;
+    }
+
+    // Cada um só envia registros em nome próprio, e ninguém altera nem apaga
+    // um registro já enviado.
+    match /RegistroAtividade/{id} {
+      allow read: if logado();
+      allow create: if logado() && ehDoUsuario();
+      allow update, delete: if false;
+    }
+
+    // Cada um só mexe no próprio total.
+    match /TotalAtividade/{uid} {
+      allow read: if logado();
+      allow create, update: if logado() && request.auth.uid == uid && ehDoUsuario();
+      allow delete: if false;
+    }
+  }
+}
