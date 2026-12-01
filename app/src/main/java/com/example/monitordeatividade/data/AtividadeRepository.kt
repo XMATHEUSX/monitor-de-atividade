@@ -1,0 +1,41 @@
+package com.example.monitordeatividade.data
+
+import com.example.monitordeatividade.data.model.RegistroAtividade
+import com.example.monitordeatividade.data.model.TotalAtividade
+import com.google.firebase.Firebase
+import com.google.firebase.firestore.firestore
+
+// Acesso aos registros de atividade no Cloud Firestore.
+// A gravação é da parte de monitoramento (dev 2) e a leitura é da parte de ranking (dev 3).
+class AtividadeRepository {
+
+    private val bd = Firebase.firestore
+
+    // ---------------------------------------------------------------------
+    // Gravação (dev 2, issue #13)
+    // ---------------------------------------------------------------------
+
+    // Envia um registro de atividade ao servidor e soma os pontos dele
+    // no total da pessoa.
+    fun gravarRegistro(
+        registro: RegistroAtividade,
+        aoConcluir: () -> Unit,
+        aoFalhar: (Exception) -> Unit
+    ) {
+        // A implementar na issue #13.
+    }
+
+    // ---------------------------------------------------------------------
+    // Leitura (dev 3, issue #14)
+    // ---------------------------------------------------------------------
+
+    // Lê o total de pontos de cada pessoa.
+    // É um documento por pessoa, então a leitura continua barata mesmo depois
+    // de um dia inteiro de registros.
+    fun listarTotais(
+        aoConcluir: (List<TotalAtividade>) -> Unit,
+        aoFalhar: (Exception) -> Unit
+    ) {
+        // A implementar na issue #14.
+    }
+}
