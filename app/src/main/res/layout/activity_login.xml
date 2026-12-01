@@ -13,15 +13,23 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
-        android:paddingBottom="16dp"
+        android:paddingBottom="8dp"
         android:text="Monitor de Atividade"
         android:textSize="24sp"
         android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:paddingBottom="24dp"
+        android:text="Entre com a sua conta Google para participar."
+        android:textSize="16sp" />
 
     <Button
         android:id="@+id/btLogin"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Entrar" />
+        android:text="Entrar com Google" />
 
 </LinearLayout>

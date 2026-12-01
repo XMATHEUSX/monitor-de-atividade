@@ -13,10 +13,20 @@
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
         android:paddingTop="16dp"
-        android:paddingBottom="16dp"
+        android:paddingBottom="8dp"
         android:text="Monitor de Atividade"
         android:textSize="24sp"
         android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/tvUsuario"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:paddingBottom="24dp"
+        android:text="Olá!"
+        android:textSize="18sp"
+        android:textStyle="italic" />
 
     <Button
         android:id="@+id/btMonitoramento"
@@ -44,5 +54,14 @@
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="24dp"
         android:text="Grupos" />
+
+    <Button
+        android:id="@+id/btSair"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="24dp"
+        android:text="Sair" />
 
 </LinearLayout>
