@@ -3,6 +3,8 @@ package com.example.monitordeatividade.data
 import com.example.monitordeatividade.data.model.RegistroAtividade
 import com.example.monitordeatividade.data.model.TotalAtividade
 import com.google.firebase.Firebase
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.firestore
 
 // Acesso aos registros de atividade no Cloud Firestore.
@@ -22,7 +24,45 @@ class AtividadeRepository {
         aoConcluir: () -> Unit,
         aoFalhar: (Exception) -> Unit
     ) {
-        // A implementar na issue #13.
+        val dados = hashMapOf(
+            FirestoreSchema.CAMPO_UID to registro.uid,
+            FirestoreSchema.CAMPO_NOME to registro.nome,
+            FirestoreSchema.CAMPO_NIVEL to registro.nivel,
+            FirestoreSchema.CAMPO_DURACAO to registro.duracao,
+            FirestoreSchema.CAMPO_DATA_HORA to registro.dataHora
+        )
+
+        // FieldValue.increment soma no valor que já está no servidor,
+        // sem precisar ler o total antes. Se o documento ainda não existe,
+        // ele é criado com o próprio valor somado.
+        val total = hashMapOf(
+            FirestoreSchema.CAMPO_UID to registro.uid,
+            FirestoreSchema.CAMPO_NOME to registro.nome,
+            FirestoreSchema.CAMPO_TOTAL to FieldValue.increment(registro.pontos())
+        )
+
+        // Código do documento: quem enviou e em que instante, em milissegundos.
+        val codigo = "${registro.uid}_${registro.dataHora.toDate().time}"
+
+        // O batch grava os dois documentos juntos: ou os dois entram, ou nenhum.
+        // Assim o total nunca fica diferente da soma dos registros.
+        bd.runBatch { batch ->
+            batch.set(
+                bd.collection(FirestoreSchema.COLECAO_REGISTROS).document(codigo),
+                dados
+            )
+            batch.set(
+                bd.collection(FirestoreSchema.COLECAO_TOTAIS).document(registro.uid),
+                total,
+                SetOptions.merge() // mantém o que já existe e só atualiza estes campos
+            )
+        }
+            .addOnSuccessListener {
+                aoConcluir()
+            }
+            .addOnFailureListener { e ->
+                aoFalhar(e)
+            }
     }
 
     // ---------------------------------------------------------------------
