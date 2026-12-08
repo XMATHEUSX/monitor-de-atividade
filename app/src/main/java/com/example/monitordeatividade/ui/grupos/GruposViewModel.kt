@@ -159,6 +159,28 @@ class GruposViewModel : ViewModel() {
         )
     }
 
+    fun sairDoGrupo(grupo: Grupo) {
+        val usuario = authRepository.usuarioLogado()
+        if (usuario == null || _ocupado.value == true) {
+            return
+        }
+
+        _ocupado.value = true
+        grupoRepository.sairDoGrupo(
+            grupo,
+            usuario,
+            aoConcluir = {
+                _ocupado.value = false
+                _mensagem.value = "Você saiu do grupo ${grupo.nome}."
+                carregarGrupos()
+            },
+            aoFalhar = { e ->
+                _ocupado.value = false
+                _mensagem.value = "Erro ao sair do grupo: ${e.localizedMessage}"
+            }
+        )
+    }
+
     // A tela chama depois de mostrar o aviso, para ele não reaparecer ao girar o aparelho.
     fun mensagemExibida() {
         _mensagem.value = null

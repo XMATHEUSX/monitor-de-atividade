@@ -29,16 +29,23 @@
 
     <Button
         android:id="@+id/btEditar"
-        style="?android:attr/borderlessButtonStyle"
+        style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Editar" />
 
     <Button
         android:id="@+id/btExcluir"
-        style="?android:attr/borderlessButtonStyle"
+        style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Excluir" />
+
+    <Button
+        android:id="@+id/btSair"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Sair" />
 
 </LinearLayout>

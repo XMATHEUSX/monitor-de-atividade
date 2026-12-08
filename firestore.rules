@@ -21,36 +21,46 @@ service cloud.firestore {
       allow read, write: if logado() && request.auth.uid == uid;
     }
 
-    // Quem está logado é o criador do grupo com este código?
+    // Quem está logado é o administrador do grupo com este código?
+    // (O campo se chama criadorUid porque, no começo, é quem criou o grupo.)
     // O get() lê o documento do Grupo como ele está gravado agora.
     function ehCriadorDoGrupo(codigo) {
       return get(/databases/$(database)/documents/Grupo/$(codigo)).data.criadorUid == request.auth.uid;
     }
 
-    // Qualquer pessoa logada cria um grupo, registrando a si mesma como criadora.
-    // Só o criador muda o nome (o código e o criador não mudam) ou exclui o grupo.
+    // Esta pessoa participa do grupo? (O id da participação é codigo_uid.)
+    function participaDoGrupo(codigo, uid) {
+      return exists(/databases/$(database)/documents/Participacao/$(codigo + '_' + uid));
+    }
+
+    // Qualquer pessoa logada cria um grupo, registrando a si mesma como administradora.
+    // Só o administrador muda o nome, passa a administração ou exclui o grupo.
+    // O código nunca muda, e a administração só passa para quem participa do grupo.
     match /Grupo/{codigo} {
       allow read: if logado();
       allow create: if logado() && request.resource.data.criadorUid == request.auth.uid;
       allow update: if logado()
                     && resource.data.criadorUid == request.auth.uid
                     && request.resource.data.codigo == resource.data.codigo
-                    && request.resource.data.criadorUid == resource.data.criadorUid;
+                    && participaDoGrupo(codigo, request.resource.data.criadorUid);
       allow delete: if logado() && resource.data.criadorUid == request.auth.uid;
     }
 
-    // Cada um só coloca a si mesmo em um grupo.
-    // O criador do grupo pode mudar o nome do grupo na participação dos outros
-    // (só esse campo) e apagar as participações ao excluir o grupo.
+    // Cada um só coloca a si mesmo em um grupo, e pode sair (apagar a própria
+    // participação). O administrador pode mudar, na participação dos outros, só o
+    // nome do grupo e quem o administra, e apagar as participações ao excluir o grupo.
     match /Participacao/{id} {
       allow read: if logado();
       allow create: if logado() && ehDoUsuario();
       allow update: if logado() && (
                       ehDoUsuario()
                       || (ehCriadorDoGrupo(resource.data.grupoCodigo)
-                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grupoNome']))
+                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grupoNome', 'criadorUid']))
                     );
-      allow delete: if logado() && ehCriadorDoGrupo(resource.data.grupoCodigo);
+      allow delete: if logado() && (
+                      resource.data.uid == request.auth.uid
+                      || ehCriadorDoGrupo(resource.data.grupoCodigo)
+                    );
     }
 
     // Cada um só envia registros em nome próprio, e ninguém altera nem apaga

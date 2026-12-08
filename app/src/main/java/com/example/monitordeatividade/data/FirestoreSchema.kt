@@ -12,7 +12,8 @@ package com.example.monitordeatividade.data
 //   codigo: String, nome: String, criadorUid: String (quem pode editar e excluir)
 //
 // Participacao       (id do documento = codigo do grupo + "_" + uid)
-//   grupoCodigo: String, grupoNome: String, criadorUid: String, uid: String, nome: String
+//   grupoCodigo: String, grupoNome: String, criadorUid: String, uid: String, nome: String,
+//   entrouEm: Timestamp (quando a pessoa entrou; decide quem herda a administração)
 //
 // RegistroAtividade  (id do documento = uid + "_" + milissegundos da data/hora)
 //   uid: String, nome: String, nivel: Double, duracao: Long (segundos), dataHora: Timestamp
@@ -41,6 +42,7 @@ object FirestoreSchema {
     // Participacao
     const val CAMPO_GRUPO_CODIGO = "grupoCodigo"
     const val CAMPO_GRUPO_NOME = "grupoNome"
+    const val CAMPO_ENTROU_EM = "entrouEm"
 
     // RegistroAtividade
     const val CAMPO_NIVEL = "nivel"

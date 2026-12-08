@@ -3,6 +3,7 @@ package com.example.monitordeatividade.data
 import com.example.monitordeatividade.data.model.Grupo
 import com.example.monitordeatividade.data.model.Usuario
 import com.google.firebase.Firebase
+import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.firestore
 
@@ -17,8 +18,11 @@ import com.google.firebase.firestore.firestore
 //   "de quais grupos eu participo?"  -> whereEqualTo("uid", ...)
 //   "quem participa deste grupo?"    -> whereEqualTo("grupoCodigo", ...)
 //
-// Só quem criou o grupo pode editar o nome e excluir. O app esconde os botões
-// dos outros, mas quem garante de verdade são as regras do Firestore.
+// O grupo tem um administrador (criadorUid): no começo é quem criou. Só ele
+// edita o nome e exclui. Qualquer participante pode sair; se quem sai é o
+// administrador, a administração passa para quem está há mais tempo no grupo.
+// O app mostra a cada um só os botões que ele pode usar, mas quem garante de
+// verdade são as regras do Firestore.
 class GrupoRepository {
 
     private val bd = Firebase.firestore
@@ -73,6 +77,28 @@ class GrupoRepository {
                         registro.get(FirestoreSchema.CAMPO_NOME) as? String ?: "",
                         registro.get(FirestoreSchema.CAMPO_CRIADOR_UID) as? String ?: ""
                     )
+                    entrarSeAindaNaoParticipa(grupo, usuario, aoConcluir, aoFalhar)
+                }
+            }
+            .addOnFailureListener { e ->
+                aoFalhar(e)
+            }
+    }
+
+    // Quem já participa não é gravado de novo: assim a data de entrada, que decide
+    // quem herda a administração, não volta para "agora".
+    private fun entrarSeAindaNaoParticipa(
+        grupo: Grupo,
+        usuario: Usuario,
+        aoConcluir: (Grupo) -> Unit,
+        aoFalhar: (Exception) -> Unit
+    ) {
+        documentoDaParticipacao(grupo, usuario)
+            .get()
+            .addOnSuccessListener { document ->
+                if (document.exists()) {
+                    aoConcluir(grupo)
+                } else {
                     gravarParticipacao(grupo, usuario, aoConcluir, aoFalhar)
                 }
             }
@@ -200,6 +226,80 @@ class GrupoRepository {
             }
     }
 
+    // Tira o usuário do grupo.
+    // Participante comum: apaga só a participação dele.
+    // Administrador: a administração passa para quem está há mais tempo no grupo;
+    // se ele era a única pessoa, o grupo é excluído, porque ficaria vazio.
+    fun sairDoGrupo(
+        grupo: Grupo,
+        usuario: Usuario,
+        aoConcluir: () -> Unit,
+        aoFalhar: (Exception) -> Unit
+    ) {
+        if (grupo.criadorUid != usuario.uid) {
+            documentoDaParticipacao(grupo, usuario)
+                .delete()
+                .addOnSuccessListener {
+                    aoConcluir()
+                }
+                .addOnFailureListener { e ->
+                    aoFalhar(e)
+                }
+            return
+        }
+
+        bd.collection(FirestoreSchema.COLECAO_PARTICIPACOES)
+            .whereEqualTo(FirestoreSchema.CAMPO_GRUPO_CODIGO, grupo.codigo)
+            .get()
+            .addOnSuccessListener { result ->
+                // Quando cada pessoa entrou no grupo.
+                val entradas = HashMap<String, Long?>()
+                for (document in result) {
+                    val uid = document.data.get(FirestoreSchema.CAMPO_UID) as? String
+                    val entrouEm = document.data.get(FirestoreSchema.CAMPO_ENTROU_EM) as? Timestamp
+                    if (uid != null) {
+                        entradas.put(uid, entrouEm?.toDate()?.time)
+                    }
+                }
+
+                val sucessor = SucessaoDoGrupo.escolherSucessor(entradas, usuario.uid)
+
+                // Tudo em um lote: ou a troca inteira acontece, ou nada muda.
+                bd.runBatch { batch ->
+                    batch.delete(documentoDaParticipacao(grupo, usuario))
+
+                    if (sucessor == null) {
+                        batch.delete(documentoDoGrupo(grupo.codigo))
+                    } else {
+                        batch.update(
+                            documentoDoGrupo(grupo.codigo),
+                            FirestoreSchema.CAMPO_CRIADOR_UID, sucessor
+                        )
+                        // A participação de cada um guarda quem administra o grupo
+                        // (é o que mostra ou esconde os botões na lista).
+                        for (document in result) {
+                            val uid = document.data.get(FirestoreSchema.CAMPO_UID) as? String
+                            if (uid != usuario.uid) {
+                                batch.update(
+                                    document.reference,
+                                    FirestoreSchema.CAMPO_CRIADOR_UID, sucessor
+                                )
+                            }
+                        }
+                    }
+                }
+                    .addOnSuccessListener {
+                        aoConcluir()
+                    }
+                    .addOnFailureListener { e ->
+                        aoFalhar(e)
+                    }
+            }
+            .addOnFailureListener { e ->
+                aoFalhar(e)
+            }
+    }
+
     private fun gravarParticipacao(
         grupo: Grupo,
         usuario: Usuario,
@@ -228,13 +328,14 @@ class GrupoRepository {
             .document("${grupo.codigo}_${usuario.uid}")
     }
 
-    private fun dadosDaParticipacao(grupo: Grupo, usuario: Usuario): HashMap<String, String> {
+    private fun dadosDaParticipacao(grupo: Grupo, usuario: Usuario): HashMap<String, Any> {
         return hashMapOf(
             FirestoreSchema.CAMPO_GRUPO_CODIGO to grupo.codigo,
             FirestoreSchema.CAMPO_GRUPO_NOME to grupo.nome,
             FirestoreSchema.CAMPO_CRIADOR_UID to grupo.criadorUid,
             FirestoreSchema.CAMPO_UID to usuario.uid,
-            FirestoreSchema.CAMPO_NOME to usuario.nome
+            FirestoreSchema.CAMPO_NOME to usuario.nome,
+            FirestoreSchema.CAMPO_ENTROU_EM to Timestamp.now()
         )
     }
 

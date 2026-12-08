@@ -40,11 +40,12 @@ class GruposActivity : TelaComLoginActivity() {
         }
 
         // Lista dos grupos do usuário. Cada linha avisa a tela quando tocam em
-        // Editar ou Excluir, e a tela abre a caixa de diálogo correspondente.
+        // Editar, Excluir ou Sair, e a tela abre a caixa de diálogo correspondente.
         adapter = GrupoAdapter(
             viewModel.uidLogado(),
             aoEditar = { grupo -> mostrarDialogoEditar(grupo) },
-            aoExcluir = { grupo -> mostrarDialogoExcluir(grupo) }
+            aoExcluir = { grupo -> mostrarDialogoExcluir(grupo) },
+            aoSair = { grupo -> mostrarDialogoSair(grupo) }
         )
         binding.rvGrupos.layoutManager = LinearLayoutManager(this)
         binding.rvGrupos.adapter = adapter
@@ -107,6 +108,29 @@ class GruposActivity : TelaComLoginActivity() {
             )
             .setPositiveButton("Excluir") { _, _ ->
                 viewModel.excluirGrupo(grupo)
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun mostrarDialogoSair(grupo: Grupo) {
+        val mensagem = StringBuilder()
+        mensagem.append("Sair do grupo ${grupo.nome}? ")
+        if (grupo.criadorUid == viewModel.uidLogado()) {
+            // Quem administra o grupo precisa saber o que acontece com ele.
+            mensagem.append(
+                "Você administra este grupo: a administração passa para quem está há " +
+                        "mais tempo nele. Se só você participa, o grupo é excluído."
+            )
+        } else {
+            mensagem.append("Para voltar, você vai precisar do código ${grupo.codigo}.")
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Sair do grupo")
+            .setMessage(mensagem.toString())
+            .setPositiveButton("Sair") { _, _ ->
+                viewModel.sairDoGrupo(grupo)
             }
             .setNegativeButton("Cancelar", null)
             .show()
