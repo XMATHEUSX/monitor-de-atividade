@@ -76,6 +76,25 @@ class AtividadeRepository {
         aoConcluir: (List<TotalAtividade>) -> Unit,
         aoFalhar: (Exception) -> Unit
     ) {
-        // A implementar na issue #14.
+        bd.collection(FirestoreSchema.COLECAO_TOTAIS)
+            .get() // recupera tudo
+            .addOnSuccessListener { result ->
+                val totais = ArrayList<TotalAtividade>()
+                for (document in result) {
+                    // O "as?" devolve null se o campo não existir ou tiver outro tipo
+                    // (por exemplo, um documento de teste criado errado no console).
+                    val uid = document.data.get(FirestoreSchema.CAMPO_UID) as? String
+                    val nome = document.data.get(FirestoreSchema.CAMPO_NOME) as? String
+                    val total = document.data.get(FirestoreSchema.CAMPO_TOTAL) as? Number
+
+                    if (uid != null) {
+                        totais.add(TotalAtividade(uid, nome ?: "", total?.toDouble() ?: 0.0))
+                    }
+                }
+                aoConcluir(totais)
+            }
+            .addOnFailureListener { e ->
+                aoFalhar(e)
+            }
     }
 }
