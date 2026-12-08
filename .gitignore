@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Configurações locais do Android Studio de cada pessoa
+/.idea/
