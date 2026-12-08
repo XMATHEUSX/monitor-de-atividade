@@ -15,26 +15,42 @@ service cloud.firestore {
       return request.resource.data.uid == request.auth.uid;
     }
 
-    // Qualquer pessoa logada vê os nomes (para o ranking), mas cada um
-    // só grava o próprio documento.
+    // O documento tem o e-mail da pessoa, então só o dono lê e grava.
+    // O ranking não precisa desta coleção: o nome vai junto no TotalAtividade.
     match /Usuario/{uid} {
-      allow read: if logado();
-      allow write: if logado() && request.auth.uid == uid;
+      allow read, write: if logado() && request.auth.uid == uid;
     }
 
-    // Grupos podem ser criados por qualquer pessoa logada, mas não alterados
-    // nem apagados depois.
+    // Quem está logado é o criador do grupo com este código?
+    // O get() lê o documento do Grupo como ele está gravado agora.
+    function ehCriadorDoGrupo(codigo) {
+      return get(/databases/$(database)/documents/Grupo/$(codigo)).data.criadorUid == request.auth.uid;
+    }
+
+    // Qualquer pessoa logada cria um grupo, registrando a si mesma como criadora.
+    // Só o criador muda o nome (o código e o criador não mudam) ou exclui o grupo.
     match /Grupo/{codigo} {
       allow read: if logado();
-      allow create: if logado();
-      allow update, delete: if false;
+      allow create: if logado() && request.resource.data.criadorUid == request.auth.uid;
+      allow update: if logado()
+                    && resource.data.criadorUid == request.auth.uid
+                    && request.resource.data.codigo == resource.data.codigo
+                    && request.resource.data.criadorUid == resource.data.criadorUid;
+      allow delete: if logado() && resource.data.criadorUid == request.auth.uid;
     }
 
     // Cada um só coloca a si mesmo em um grupo.
+    // O criador do grupo pode mudar o nome do grupo na participação dos outros
+    // (só esse campo) e apagar as participações ao excluir o grupo.
     match /Participacao/{id} {
       allow read: if logado();
-      allow create, update: if logado() && ehDoUsuario();
-      allow delete: if false;
+      allow create: if logado() && ehDoUsuario();
+      allow update: if logado() && (
+                      ehDoUsuario()
+                      || (ehCriadorDoGrupo(resource.data.grupoCodigo)
+                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['grupoNome']))
+                    );
+      allow delete: if logado() && ehCriadorDoGrupo(resource.data.grupoCodigo);
     }
 
     // Cada um só envia registros em nome próprio, e ninguém altera nem apaga

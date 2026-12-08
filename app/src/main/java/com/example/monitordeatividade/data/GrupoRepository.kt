@@ -3,41 +3,49 @@ package com.example.monitordeatividade.data
 import com.example.monitordeatividade.data.model.Grupo
 import com.example.monitordeatividade.data.model.Usuario
 import com.google.firebase.Firebase
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.firestore
 
 // Acesso aos grupos no Cloud Firestore.
 //
 // São duas coleções:
-//   Grupo         um documento por grupo (codigo e nome)
+//   Grupo         um documento por grupo (codigo, nome e quem criou)
 //   Participacao  um documento para cada pessoa em cada grupo
 //
 // Com a participação em coleção própria, uma pessoa pode estar em vários grupos
 // e as duas buscas necessárias se resolvem com whereEqualTo:
 //   "de quais grupos eu participo?"  -> whereEqualTo("uid", ...)
 //   "quem participa deste grupo?"    -> whereEqualTo("grupoCodigo", ...)
+//
+// Só quem criou o grupo pode editar o nome e excluir. O app esconde os botões
+// dos outros, mas quem garante de verdade são as regras do Firestore.
 class GrupoRepository {
 
     private val bd = Firebase.firestore
 
     // Cria o grupo e já coloca o criador como participante.
+    // As duas gravações vão em um lote (batch): ou as duas acontecem, ou nenhuma.
+    // Assim não sobra um grupo sem participante se a segunda gravação falhar.
     fun criarGrupo(
         nome: String,
         usuario: Usuario,
         aoConcluir: (Grupo) -> Unit,
         aoFalhar: (Exception) -> Unit
     ) {
-        val grupo = Grupo(gerarCodigo(), nome)
+        val grupo = Grupo(gerarCodigo(), nome, usuario.uid)
 
-        val dados = hashMapOf(
+        val dadosDoGrupo = hashMapOf(
             FirestoreSchema.CAMPO_CODIGO to grupo.codigo,
-            FirestoreSchema.CAMPO_NOME to grupo.nome
+            FirestoreSchema.CAMPO_NOME to grupo.nome,
+            FirestoreSchema.CAMPO_CRIADOR_UID to grupo.criadorUid
         )
 
-        bd.collection(FirestoreSchema.COLECAO_GRUPOS)
-            .document(grupo.codigo) // o código do grupo é o código do documento
-            .set(dados)
+        bd.runBatch { batch ->
+            batch.set(documentoDoGrupo(grupo.codigo), dadosDoGrupo)
+            batch.set(documentoDaParticipacao(grupo, usuario), dadosDaParticipacao(grupo, usuario))
+        }
             .addOnSuccessListener {
-                gravarParticipacao(grupo, usuario, aoConcluir, aoFalhar)
+                aoConcluir(grupo)
             }
             .addOnFailureListener { e ->
                 aoFalhar(e)
@@ -62,7 +70,8 @@ class GrupoRepository {
                     val registro = result.elementAt(0).data
                     val grupo = Grupo(
                         registro.get(FirestoreSchema.CAMPO_CODIGO) as? String ?: codigo,
-                        registro.get(FirestoreSchema.CAMPO_NOME) as? String ?: ""
+                        registro.get(FirestoreSchema.CAMPO_NOME) as? String ?: "",
+                        registro.get(FirestoreSchema.CAMPO_CRIADOR_UID) as? String ?: ""
                     )
                     gravarParticipacao(grupo, usuario, aoConcluir, aoFalhar)
                 }
@@ -87,8 +96,9 @@ class GrupoRepository {
                     // O "as?" evita que um campo ausente vire o texto "null" na tela.
                     val codigo = document.data.get(FirestoreSchema.CAMPO_GRUPO_CODIGO) as? String
                     val nome = document.data.get(FirestoreSchema.CAMPO_GRUPO_NOME) as? String
+                    val criadorUid = document.data.get(FirestoreSchema.CAMPO_CRIADOR_UID) as? String
                     if (codigo != null) {
-                        grupos.add(Grupo(codigo, nome ?: ""))
+                        grupos.add(Grupo(codigo, nome ?: "", criadorUid ?: ""))
                     }
                 }
                 aoConcluir(grupos)
@@ -122,30 +132,110 @@ class GrupoRepository {
             }
     }
 
+    // Muda o nome do grupo.
+    // O nome está em dois lugares: no documento do Grupo e na Participacao de cada
+    // pessoa (é de lá que a tela "Meus grupos" lê). O lote atualiza todos juntos,
+    // para ninguém ficar vendo o nome antigo.
+    fun renomearGrupo(
+        grupo: Grupo,
+        novoNome: String,
+        aoConcluir: () -> Unit,
+        aoFalhar: (Exception) -> Unit
+    ) {
+        bd.collection(FirestoreSchema.COLECAO_PARTICIPACOES)
+            .whereEqualTo(FirestoreSchema.CAMPO_GRUPO_CODIGO, grupo.codigo)
+            .get()
+            .addOnSuccessListener { result ->
+                bd.runBatch { batch ->
+                    batch.update(
+                        documentoDoGrupo(grupo.codigo),
+                        FirestoreSchema.CAMPO_NOME, novoNome
+                    )
+                    for (document in result) {
+                        batch.update(
+                            document.reference,
+                            FirestoreSchema.CAMPO_GRUPO_NOME, novoNome
+                        )
+                    }
+                }
+                    .addOnSuccessListener {
+                        aoConcluir()
+                    }
+                    .addOnFailureListener { e ->
+                        aoFalhar(e)
+                    }
+            }
+            .addOnFailureListener { e ->
+                aoFalhar(e)
+            }
+    }
+
+    // Exclui o grupo e a participação de todo mundo nele, em um lote só.
+    // Os registros de atividade e os totais das pessoas não são apagados:
+    // elas só deixam de aparecer no ranking deste grupo.
+    fun excluirGrupo(
+        grupo: Grupo,
+        aoConcluir: () -> Unit,
+        aoFalhar: (Exception) -> Unit
+    ) {
+        bd.collection(FirestoreSchema.COLECAO_PARTICIPACOES)
+            .whereEqualTo(FirestoreSchema.CAMPO_GRUPO_CODIGO, grupo.codigo)
+            .get()
+            .addOnSuccessListener { result ->
+                bd.runBatch { batch ->
+                    for (document in result) {
+                        batch.delete(document.reference)
+                    }
+                    batch.delete(documentoDoGrupo(grupo.codigo))
+                }
+                    .addOnSuccessListener {
+                        aoConcluir()
+                    }
+                    .addOnFailureListener { e ->
+                        aoFalhar(e)
+                    }
+            }
+            .addOnFailureListener { e ->
+                aoFalhar(e)
+            }
+    }
+
     private fun gravarParticipacao(
         grupo: Grupo,
         usuario: Usuario,
         aoConcluir: (Grupo) -> Unit,
         aoFalhar: (Exception) -> Unit
     ) {
-        val dados = hashMapOf(
-            FirestoreSchema.CAMPO_GRUPO_CODIGO to grupo.codigo,
-            FirestoreSchema.CAMPO_GRUPO_NOME to grupo.nome,
-            FirestoreSchema.CAMPO_UID to usuario.uid,
-            FirestoreSchema.CAMPO_NOME to usuario.nome
-        )
-
-        // Com este código de documento, entrar duas vezes no mesmo grupo
-        // regrava o mesmo documento em vez de duplicar a participação.
-        bd.collection(FirestoreSchema.COLECAO_PARTICIPACOES)
-            .document("${grupo.codigo}_${usuario.uid}")
-            .set(dados)
+        documentoDaParticipacao(grupo, usuario)
+            .set(dadosDaParticipacao(grupo, usuario))
             .addOnSuccessListener {
                 aoConcluir(grupo)
             }
             .addOnFailureListener { e ->
                 aoFalhar(e)
             }
+    }
+
+    // O código do grupo é o código do documento.
+    private fun documentoDoGrupo(codigo: String): DocumentReference {
+        return bd.collection(FirestoreSchema.COLECAO_GRUPOS).document(codigo)
+    }
+
+    // Com este código de documento, entrar duas vezes no mesmo grupo
+    // regrava o mesmo documento em vez de duplicar a participação.
+    private fun documentoDaParticipacao(grupo: Grupo, usuario: Usuario): DocumentReference {
+        return bd.collection(FirestoreSchema.COLECAO_PARTICIPACOES)
+            .document("${grupo.codigo}_${usuario.uid}")
+    }
+
+    private fun dadosDaParticipacao(grupo: Grupo, usuario: Usuario): HashMap<String, String> {
+        return hashMapOf(
+            FirestoreSchema.CAMPO_GRUPO_CODIGO to grupo.codigo,
+            FirestoreSchema.CAMPO_GRUPO_NOME to grupo.nome,
+            FirestoreSchema.CAMPO_CRIADOR_UID to grupo.criadorUid,
+            FirestoreSchema.CAMPO_UID to usuario.uid,
+            FirestoreSchema.CAMPO_NOME to usuario.nome
+        )
     }
 
     // Código de 6 caracteres, sem letras e números que se confundem (0 e O, 1 e I).

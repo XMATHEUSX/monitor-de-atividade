@@ -1,17 +1,23 @@
 package com.example.monitordeatividade.ui.grupos
 
 import android.os.Bundle
+import android.view.View
+import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.ViewModelProvider
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.monitordeatividade.data.model.Grupo
 import com.example.monitordeatividade.databinding.ActivityGruposBinding
 import com.example.monitordeatividade.ui.TelaComLoginActivity
 
 class GruposActivity : TelaComLoginActivity() {
     private lateinit var binding: ActivityGruposBinding
     private lateinit var viewModel: GruposViewModel
+    private lateinit var adapter: GrupoAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,17 +39,24 @@ class GruposActivity : TelaComLoginActivity() {
             btEntrarOnClick()
         }
 
-        // Lista dos grupos do usuário
+        // Lista dos grupos do usuário. Cada linha avisa a tela quando tocam em
+        // Editar ou Excluir, e a tela abre a caixa de diálogo correspondente.
+        adapter = GrupoAdapter(
+            viewModel.uidLogado(),
+            aoEditar = { grupo -> mostrarDialogoEditar(grupo) },
+            aoExcluir = { grupo -> mostrarDialogoExcluir(grupo) }
+        )
+        binding.rvGrupos.layoutManager = LinearLayoutManager(this)
+        binding.rvGrupos.adapter = adapter
+
         viewModel.grupos.observe(this) { grupos ->
-            val saida = StringBuilder()
+            adapter.atualizar(grupos)
             if (grupos.isEmpty()) {
-                saida.append("Você ainda não participa de nenhum grupo.")
+                binding.tvSemGrupos.text = "Você ainda não participa de nenhum grupo."
+                binding.tvSemGrupos.visibility = View.VISIBLE
             } else {
-                for (grupo in grupos) {
-                    saida.append("${grupo.nome} - código ${grupo.codigo}\n")
-                }
+                binding.tvSemGrupos.visibility = View.GONE
             }
-            binding.tvMeusGrupos.text = saida.toString()
         }
 
         // Enquanto o servidor responde, os botões ficam desligados.
@@ -66,6 +79,37 @@ class GruposActivity : TelaComLoginActivity() {
         if (viewModel.criarGrupo(nome)) {
             binding.etNomeGrupo.text.clear()
         }
+    }
+
+    // Caixa de diálogo com um campo de texto já preenchido com o nome atual.
+    private fun mostrarDialogoEditar(grupo: Grupo) {
+        val campo = EditText(this)
+        campo.setText(grupo.nome)
+
+        AlertDialog.Builder(this)
+            .setTitle("Editar grupo")
+            .setMessage("Novo nome do grupo ${grupo.codigo}:")
+            .setView(campo)
+            .setPositiveButton("Salvar") { _, _ ->
+                viewModel.renomearGrupo(grupo, campo.text.toString().trim())
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    // Excluir não tem volta, então o app pede confirmação antes.
+    private fun mostrarDialogoExcluir(grupo: Grupo) {
+        AlertDialog.Builder(this)
+            .setTitle("Excluir grupo")
+            .setMessage(
+                "Excluir o grupo ${grupo.nome}? Todos os participantes saem dele. " +
+                        "Os registros de atividade não são apagados."
+            )
+            .setPositiveButton("Excluir") { _, _ ->
+                viewModel.excluirGrupo(grupo)
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun btEntrarOnClick() {

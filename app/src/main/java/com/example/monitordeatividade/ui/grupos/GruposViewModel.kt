@@ -108,6 +108,57 @@ class GruposViewModel : ViewModel() {
         return true
     }
 
+    // uid de quem está logado. A lista usa para mostrar Editar e Excluir só ao criador.
+    fun uidLogado(): String {
+        return authRepository.usuarioLogado()?.uid ?: ""
+    }
+
+    fun renomearGrupo(grupo: Grupo, novoNome: String) {
+        if (_ocupado.value == true) {
+            return
+        }
+
+        if (novoNome.isEmpty()) {
+            _mensagem.value = "Informe o nome do grupo."
+            return
+        }
+
+        _ocupado.value = true
+        grupoRepository.renomearGrupo(
+            grupo,
+            novoNome,
+            aoConcluir = {
+                _ocupado.value = false
+                _mensagem.value = "Nome do grupo alterado."
+                carregarGrupos()
+            },
+            aoFalhar = { e ->
+                _ocupado.value = false
+                _mensagem.value = "Erro ao alterar o grupo: ${e.localizedMessage}"
+            }
+        )
+    }
+
+    fun excluirGrupo(grupo: Grupo) {
+        if (_ocupado.value == true) {
+            return
+        }
+
+        _ocupado.value = true
+        grupoRepository.excluirGrupo(
+            grupo,
+            aoConcluir = {
+                _ocupado.value = false
+                _mensagem.value = "Grupo ${grupo.nome} excluído."
+                carregarGrupos()
+            },
+            aoFalhar = { e ->
+                _ocupado.value = false
+                _mensagem.value = "Erro ao excluir o grupo: ${e.localizedMessage}"
+            }
+        )
+    }
+
     // A tela chama depois de mostrar o aviso, para ele não reaparecer ao girar o aparelho.
     fun mensagemExibida() {
         _mensagem.value = null

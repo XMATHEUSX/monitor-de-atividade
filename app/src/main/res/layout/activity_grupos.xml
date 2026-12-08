@@ -82,18 +82,20 @@
         android:textSize="18sp"
         android:textStyle="italic" />
 
-    <ScrollView
+    <TextView
+        android:id="@+id/tvSemGrupos"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:text="Carregando os grupos..." />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvGrupos"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_marginStart="16dp"
         android:layout_marginEnd="16dp"
-        android:layout_weight="1">
-
-        <TextView
-            android:id="@+id/tvMeusGrupos"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Carregando os grupos..." />
-    </ScrollView>
+        android:layout_weight="1" />
 
 </LinearLayout>
