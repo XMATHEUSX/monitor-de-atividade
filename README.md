@@ -77,12 +77,11 @@ um botão Parar.
 - A tela liga e desliga o serviço e acompanha o resultado pelo `EstadoMonitoramento`.
 - O serviço segura um *wake lock* parcial, que mantém o processador acordado com a tela
   apagada.
-- No Android 13 ou mais novo, a tela pede a permissão de notificação, como no
-  `askNotificationPermission` do Conteúdo 7. Sem ela a medição funciona igual, só não
-  aparece a notificação.
+- No Android 13 ou mais novo, a tela pede a permissão de notificação. Sem ela a medição
+  funciona igual, só não aparece a notificação.
 
-Isto vai além do material do professor, que registra o sensor no `onResume` e o libera
-no `onPause` da própria Activity. Esse jeito para de medir assim que a tela apaga.
+Registrar o sensor no `onResume` e liberá-lo no `onPause` da própria Activity não
+serviria aqui: esse jeito para de medir assim que a tela apaga.
 
 ## Dados no Firestore
 
@@ -96,7 +95,7 @@ no `onPause` da própria Activity. Esse jeito para de medir assim que a tela apa
 
 ## Para rodar
 
-O projeto usa as versões dos projetos do professor: AGP 8.10.1, Kotlin 2.0.21,
+Versões usadas no projeto: AGP 8.10.1, Kotlin 2.0.21,
 Gradle 8.11.1, `compileSdk 36`, `targetSdk 35`, `minSdk 24`.
 
 O projeto Firebase da equipe já existe (`atividade-2027b`) e o `app/google-services.json`
@@ -109,7 +108,7 @@ já estão ativados.
    o `google-services.json` de novo depois do cadastro.
 3. Abra o projeto no Android Studio e rode em um aparelho com Google Play.
 
-Não é preciso criar a string `default_web_client_id` à mão, como no tutorial: o plugin
+Não é preciso criar a string `default_web_client_id` à mão: o plugin
 `google-services` gera essa string a partir do `google-services.json`.
 
 ### Regras do Firestore

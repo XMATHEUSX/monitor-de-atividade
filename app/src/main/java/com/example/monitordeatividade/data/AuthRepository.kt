@@ -22,8 +22,6 @@ class AuthRepository {
         }
 
         val email = atual.email ?: ""
-        // O tutorial do professor lê só o e-mail. O nome, exigido pelo enunciado,
-        // vem do displayName da conta Google.
         val nomeDaConta = atual.displayName
         val nome = if (nomeDaConta.isNullOrBlank()) email else nomeDaConta
 
@@ -31,7 +29,6 @@ class AuthRepository {
     }
 
     // Troca o token de ID do Google por uma credencial do Firebase e faz o login.
-    // É a função firebaseAuthWithGoogle do tutorial do Conteúdo 6.
     fun entrarComGoogle(
         idToken: String,
         aoConcluir: (Usuario) -> Unit,

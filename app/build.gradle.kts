@@ -55,13 +55,13 @@ dependencies {
     // Lista do ranking
     implementation(libs.androidx.recyclerview)
 
-    // Login com Google: Firebase Authentication + Credential Manager (Conteúdo 6)
+    // Login com Google: Firebase Authentication + Credential Manager
     implementation(libs.firebase.auth)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
 
-    // Servidor remoto: Cloud Firestore (Conteúdo 8)
+    // Servidor remoto: Cloud Firestore
     implementation(libs.firebase.firestore)
 
     testImplementation(libs.junit)
